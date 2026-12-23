@@ -175,10 +175,10 @@ The test suite has three levels:
    Rustatio responses and assert the public entity states exposed by Home
    Assistant.
 
-Normal CI is pinned to the Home Assistant 2026.9.4-compatible test harness for
+Normal CI is pinned to the official Home Assistant 2026.12.3 test harness for
 reproducibility.
 
 A separate scheduled, non-blocking CI job installs the newest
-`pytest-homeassistant-custom-component` package. Since that package tracks new
-Home Assistant releases and betas, it acts as an early compatibility probe
+`pytest-homeassistant[bluetooth]` package. Since that package tracks stable
+Home Assistant releases, it acts as an early compatibility probe
 without changing the supported-version promise of the integration.
