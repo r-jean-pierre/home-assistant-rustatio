@@ -10,7 +10,7 @@
           "token": "API token (optional)"
         },
         "data_description": {
-          "base_url": "Base URL of the Rustatio server, without /api.",
+          "base_url": "Enter the HTTP or HTTPS base URL, including any reverse proxy prefix, without the API endpoint.",
           "token": "Bearer token. Leave empty when AUTH_TOKEN is not enabled in Rustatio."
         }
       },
@@ -19,16 +19,24 @@
         "description": "Change the Rustatio server URL or API token.",
         "data": {
           "base_url": "Rustatio URL",
-          "token": "API token (optional)"
+          "token": "API token (optional)",
+          "clear_token": "Clear the saved API token"
         },
         "data_description": {
-          "base_url": "Base URL of the Rustatio server, without /api.",
-          "token": "Bearer token. Leave empty when AUTH_TOKEN is not enabled in Rustatio."
+          "base_url": "Enter the HTTP or HTTPS base URL, including any reverse proxy prefix, without the API endpoint.",
+          "token": "Leave empty to keep the saved token for the same URL. When changing the URL, enter the token for that server or select the option to clear it."
         }
       },
       "reauth_confirm": {
         "title": "Update Rustatio authentication",
         "description": "Rustatio rejected the configured API token. Enter a valid token, or leave it empty if AUTH_TOKEN has been disabled in Rustatio.",
+        "data": {
+          "token": "API token (optional)"
+        }
+      },
+      "hassio_confirm": {
+        "title": "Confirm Rustatio discovery",
+        "description": "Set up the discovered Rustatio server at {base_url}. Enter its API token if authentication is enabled.",
         "data": {
           "token": "API token (optional)"
         }
@@ -38,7 +46,10 @@
       "cannot_connect": "Unable to connect to Rustatio.",
       "invalid_auth": "The API token was rejected by Rustatio.",
       "invalid_response": "Rustatio returned an unexpected API response.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "invalid_url": "Use a valid HTTP or HTTPS base URL without credentials, query parameters or a fragment.",
+      "token_required_for_new_url": "Enter the token for the new URL or select the option to clear it.",
+      "conflicting_token_options": "Enter a new token or select the option to clear it."
     },
     "abort": {
       "already_configured": "This Rustatio server is already configured.",
