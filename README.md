@@ -207,7 +207,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implementation details.
 
 ## Compatibility
 
-- Home Assistant: **2026.9.0 or newer**
+Requires Home Assistant **2026.1.0** or newer.
+
 - Rustatio: designed against the current Rustatio structured API
 - HACS: supported as an Integration repository
 

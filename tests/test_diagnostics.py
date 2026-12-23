@@ -3,13 +3,13 @@
 import json
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rustatio.api import RustatioConnectionError
 from custom_components.rustatio.const import CONF_BASE_URL, CONF_TOKEN
 from custom_components.rustatio.diagnostics import async_get_config_entry_diagnostics
 
 from .conftest import MockRustatioApi
+from .ha_test_support import MockConfigEntry
 
 
 async def test_diagnostics_only_include_allowed_fields(

@@ -8,7 +8,6 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.hassio import HassioServiceInfo
-from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rustatio.api import (
     RustatioApiError,
@@ -19,6 +18,7 @@ from custom_components.rustatio.config_flow import CONF_CLEAR_TOKEN
 from custom_components.rustatio.const import CONF_BASE_URL, CONF_TOKEN, DOMAIN
 
 from .conftest import BASE_URL, TOKEN, MockRustatioApi
+from .ha_test_support import MockConfigEntry
 
 
 async def test_user_flow_success(

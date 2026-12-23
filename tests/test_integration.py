@@ -17,8 +17,6 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from pytest_homeassistant.common import MockConfigEntry
-from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.rustatio.api import (
     RustatioApiError,
@@ -28,6 +26,7 @@ from custom_components.rustatio.api import (
 from custom_components.rustatio.const import CONF_BASE_URL, DOMAIN
 
 from .conftest import INSTANCE_SUMMARIES, WATCH_STATUS, MockRustatioApi
+from .ha_test_support import AiohttpClientMocker, MockConfigEntry
 
 
 def _state(hass: HomeAssistant, entity_id: str) -> State:
@@ -37,6 +36,18 @@ def _state(hass: HomeAssistant, entity_id: str) -> State:
     return state
 
 
+def _rustatio_device(registry: dr.DeviceRegistry, entry_id: str) -> dr.DeviceEntry | None:
+    """Look up the registered device using the API shared by both HA versions."""
+    return next(
+        (
+            device
+            for device in dr.async_entries_for_config_entry(registry, entry_id)
+            if (DOMAIN, entry_id) in device.identifiers
+        ),
+        None,
+    )
+
+
 async def test_devices_distinguish_legacy_servers_and_preserve_customization(
     hass: HomeAssistant,
     setup_rustatio: MockConfigEntry,
@@ -44,9 +55,7 @@ async def test_devices_distinguish_legacy_servers_and_preserve_customization(
     """Keep existing registry entries while giving legacy devices distinct names."""
     devices = dr.async_get(hass)
     entities = er.async_get(hass)
-    first = devices.async_get_device_by_identifier(
-        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
-    )
+    first = _rustatio_device(devices, setup_rustatio.entry_id)
     assert first is not None
     first_device_id = first.id
     devices.async_update_device(first_device_id, name_by_user="My first Rustatio")
@@ -66,12 +75,8 @@ async def test_devices_distinguish_legacy_servers_and_preserve_customization(
     assert await hass.config_entries.async_reload(setup_rustatio.entry_id)
     await hass.async_block_till_done()
 
-    first = devices.async_get_device_by_identifier(
-        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
-    )
-    second = devices.async_get_device_by_identifier(
-        (DOMAIN, second_entry.entry_id), second_entry.entry_id
-    )
+    first = _rustatio_device(devices, setup_rustatio.entry_id)
+    second = _rustatio_device(devices, second_entry.entry_id)
     assert first is not None and second is not None
     assert first.id == first_device_id
     assert first.name != second.name
@@ -100,8 +105,7 @@ async def test_devices_omit_unsafe_configuration_links(
     """Verify legacy URLs cannot publish unsafe links after a reload."""
     registry = dr.async_get(hass)
     entry_id = setup_rustatio.entry_id
-    identifier = (DOMAIN, entry_id)
-    device = registry.async_get_device_by_identifier(identifier, entry_id)
+    device = _rustatio_device(registry, entry_id)
     assert device is not None
     assert device.configuration_url is not None
     hass.config_entries.async_update_entry(
@@ -112,7 +116,7 @@ async def test_devices_omit_unsafe_configuration_links(
     assert await hass.config_entries.async_reload(entry_id)
     await hass.async_block_till_done()
 
-    device = registry.async_get_device_by_identifier(identifier, entry_id)
+    device = _rustatio_device(registry, entry_id)
     assert device is not None
     assert device.name == "Primary Rustatio"
     assert device.configuration_url is None
@@ -142,13 +146,11 @@ async def test_supervisor_device_omits_visit_but_polls_the_discovered_url(
     identifier = (DOMAIN, entry.entry_id)
     old_device = None
     if existing_device:
-        old_device = registry.async_get_or_create_from_info(
+        old_device = registry.async_get_or_create(
             config_entry_id=entry.entry_id,
-            device_info=dr.DeviceInfo(
-                identifiers={identifier},
-                name="Rustatio",
-                configuration_url=base_url,
-            ),
+            identifiers={identifier},
+            name="Rustatio",
+            configuration_url=base_url,
         )
         registry.async_update_device(old_device.id, name_by_user="My Rustatio")
 
@@ -166,7 +168,7 @@ async def test_supervisor_device_omits_visit_but_polls_the_discovered_url(
 
     assert entry.data[CONF_BASE_URL] == base_url
     assert aioclient_mock.call_count == 2
-    device = registry.async_get_device_by_identifier(identifier, entry.entry_id)
+    device = _rustatio_device(registry, entry.entry_id)
     assert device is not None
     assert device.configuration_url is None
     if old_device is not None:
