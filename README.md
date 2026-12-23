@@ -3,55 +3,24 @@
 A lightweight Home Assistant custom integration for
 [Rustatio](https://github.com/takitsu21/rustatio).
 
-It exposes useful **global Rustatio statistics** in Home Assistant without
-creating an entity for every torrent.
+It exposes aggregate Rustatio statistics through local polling. Each server has
+its own Home Assistant service device and shares one refresh across its
+entities every 30 seconds.
 
-Maintainer: **r-jean-pierre**
-
-## Purpose
-
-Rustatio internally works with torrent "instances". This integration translates
-that implementation vocabulary into terms that are clearer in Home Assistant:
-
-- **Managed torrents**: torrents currently known and managed by Rustatio.
-- **Running torrents**: managed torrents whose Rustatio state is `running`.
-- **Torrent files in watch folder**: `.torrent` files currently detected by the
-  Rustatio watch service.
-- **Torrents with tracker errors**: managed torrents currently exposing a
-  structured tracker error.
-
-This distinction is intentional. For example, the watch folder can contain more
-`.torrent` files than Rustatio has successfully loaded as managed torrents.
-
-## Features
-
-- Local polling only.
-- UI configuration through Home Assistant.
-- Optional Rustatio API token support.
-- Reconfiguration and reauthentication flows.
-- One shared `DataUpdateCoordinator` per server.
-- One refresh every 30 seconds.
-- No per-torrent Home Assistant entities.
-- No parsing of application logs.
-- No external Python dependencies.
-- English and French translations.
-- Local Home Assistant branding.
-- HACS-ready repository structure.
+Requires Home Assistant **2026.1.0** or newer. When selecting a published version
+in HACS, check the minimum declared by that release.
 
 ## Entities
 
-Each configured server has its own Rustatio service device with ten aggregate
-entities. Distinct device names help identify servers. For standalone servers,
-**Visit** opens the validated server URL. For servers discovered by Supervisor,
-open Rustatio from the App page with **Open Web UI**. Existing entity IDs and
-custom names are preserved.
+Each configured server exposes ten entities. Distinct device names help identify
+servers.
 
 | Entity | Meaning |
 | --- | --- |
 | Connected | Whether the latest Rustatio API refresh succeeded |
 | Managed torrents | Number of torrents currently managed by Rustatio |
 | Running torrents | Managed torrents currently in the `running` state |
-| Torrents with tracker errors | Managed torrents currently reporting a tracker error |
+| Torrents with tracker errors | Managed torrents with a tracker error or an invalid tracker flag |
 | Torrent files in watch folder | Number of `.torrent` files detected by the watch service |
 | Simulated upload rate | Sum of current Rustatio simulated upload rates |
 | Simulated download rate | Sum of current Rustatio simulated download rates |
@@ -72,7 +41,8 @@ torrent_sources:
   watch_folder: 63
 ```
 
-The exact state/source keys come from Rustatio.
+State and source labels come from Rustatio. The watch folder can contain more
+files than Rustatio has loaded as managed torrents.
 
 ### Torrent files in watch folder attributes
 
@@ -90,21 +60,6 @@ it is useful diagnostic context without adding another entity.
 
 Home Assistant displays these attribute labels in English and French. Templates
 and automations use the attribute keys shown above.
-
-## Data sources
-
-The integration intentionally uses only two structured Rustatio endpoints:
-
-```text
-GET /api/instances/summary
-GET /api/watch/status
-```
-
-All entities for a server share the same coordinator refresh. Missing or
-non-finite statistics use safe defaults, and blank tracker errors are ignored.
-API failures are reported without including raw server messages in logs.
-
-No values are extracted from Rustatio logs.
 
 ## Units
 
@@ -132,10 +87,7 @@ The entity names make that distinction explicit.
 
 ## Installation with HACS
 
-This repository is structured as a HACS integration repository.
-
-Until/if the repository is included in the default HACS catalog, add it as a
-custom repository:
+Add this repository to HACS as a custom integration:
 
 1. Open **HACS**.
 2. Open the menu and choose **Custom repositories**.
@@ -148,15 +100,7 @@ custom repository:
 4. Select the category **Integration**.
 5. Find **Rustatio** in HACS and download it.
 6. Restart Home Assistant.
-7. Go to **Settings → Devices & services → Add integration → Rustatio**.
-
-When using the Rustatio Home Assistant App, the integration is discovered
-automatically through Home Assistant Supervisor. Confirm the discovered server
-in Home Assistant and enter its API token if authentication is enabled.
-
-For a standalone Rustatio server, add the integration manually and enter its
-HTTP or HTTPS base URL. Include any reverse-proxy path prefix and omit the API
-endpoint, credentials, query, and fragment.
+7. Configure the server in Home Assistant using the steps below.
 
 ## Manual installation
 
@@ -172,22 +116,34 @@ to:
 /config/custom_components/rustatio
 ```
 
-Restart Home Assistant and add **Rustatio** from **Settings → Devices & services**.
+Restart Home Assistant, then configure the server.
+
+## Configure a server
+
+Open **Settings → Devices & services**:
+
+- **Supervisor:** Start the Rustatio App and confirm the discovered integration.
+  Supply the API token if Rustatio requires one. Use **Open Web UI** on the
+  App page to open Rustatio through Ingress. The integration uses a separate
+  internal API address for polling.
+- **Standalone:** Choose **Add integration → Rustatio** and enter its HTTP or
+  HTTPS base URL. Include any reverse proxy prefix and omit the API endpoint,
+  credentials, query and fragment. **Visit** on the device page opens the
+  configured URL directly, so it must also be reachable from your browser.
+
+Repeat setup for each standalone server you want to monitor.
 
 ## Authentication
 
-Rustatio supports an optional bearer token through its `AUTH_TOKEN` environment
-variable.
+Enter Rustatio's `AUTH_TOKEN` when authentication is enabled, or leave the field
+blank when it is disabled. Saved tokens are never prefilled.
 
-If authentication is disabled in Rustatio, leave the token empty.
-
-If authentication is enabled, enter the same token during the Home Assistant
-integration setup. If Rustatio later rejects the stored token, Home Assistant
-starts a reauthentication flow.
-
-Token fields are always blank when a form opens. In **Reconfigure**, a blank
-token keeps the saved one for the same URL. When changing the URL, enter the
-token for the new server or explicitly clear the saved token.
+- Use **Reconfigure** on the integration entry to change its URL or token. A blank
+  token keeps the saved token for the same URL. When changing the URL with a
+  saved token, enter the token for the new server or select the option to clear it.
+- If Rustatio rejects the saved token, Home Assistant prompts for
+  reauthentication. Enter the replacement token or leave the field blank if
+  authentication has been disabled.
 
 ## Diagnostics
 
@@ -196,51 +152,27 @@ The Rustatio section includes only aggregate counts and status flags. It
 excludes tokens, server URLs, private addresses, local paths, and raw API
 messages.
 
-## Design choices
+## Troubleshooting
 
-The integration deliberately does **not** create entities for individual
-torrents. A Rustatio installation can manage many torrents, and creating several
-Home Assistant entities per torrent would quickly pollute the entity registry.
+| Symptom | What to check |
+| --- | --- |
+| Discovery is missing | Confirm the App is running and check for an existing Rustatio entry before adding another. |
+| Connection fails or **Connected** is off | Check that Rustatio is running and that Home Assistant can reach its API. Review the integration entry and Home Assistant logs. Sensors become unavailable when polling fails. |
+| API response is unexpected | Check that the base URL points to Rustatio, without an appended `/api` or an Ingress URL. A reverse proxy must pass both Rustatio API endpoints through. |
+| The API token is rejected | Check `AUTH_TOKEN` on the server and follow the reauthentication prompt or use **Reconfigure**. |
+| The browser cannot open **Visit** | Check reachability from the browser. For Supervisor, use **Open Web UI** on the App page. |
 
-It also intentionally excludes aggregate seeder/leecher statistics, seed-time
-progress, ETA/stop-condition progress and log-derived information. The goal is a
-small integration based on stable, structured global data.
+When reporting a problem, include the integration and Home Assistant versions,
+the symptom and relevant diagnostics. Review the full download before sharing
+because Home Assistant can add system metadata around the Rustatio section.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implementation details.
+## Scope and development
 
-## Compatibility
+The integration exposes aggregate monitoring only. For per-torrent controls,
+tracker details and progress, use the Rustatio interface.
 
-Requires Home Assistant **2026.1.0** or newer.
-
-- Rustatio: designed against the current Rustatio structured API
-- HACS: supported as an Integration repository
-
-## Development validation
-
-The repository includes automated tests and GitHub Actions for:
-
-- integration behavior and config-flow tests against **Home Assistant 2026.12.3**;
-- code coverage with a **90% minimum**;
-- Home Assistant **Hassfest**;
-- **HACS** repository validation;
-- a scheduled forward-compatibility run against the latest available
-  official `pytest-homeassistant[bluetooth]` test harness.
-
-The normal test job is pinned to
-`pytest-homeassistant[bluetooth]==2026.12.3`, matching Home Assistant
-2026.12.3. The Bluetooth extra supplies the matching dependencies required by
-the automatic test fixtures.
-
-The scheduled forward-compatibility job intentionally follows the latest test
-harness. It is allowed to fail without blocking releases: its purpose is to
-surface upcoming Home Assistant compatibility changes early.
-
-Local test command:
-
-```bash
-python -m pip install -r requirements_test.txt
-pytest --cov=custom_components.rustatio --cov-report=term-missing -vv
-```
+See [Architecture](docs/ARCHITECTURE.md) for the API and entity model and
+[Contributing](CONTRIBUTING.md) for the CI and test setup.
 
 ## Project relationship
 

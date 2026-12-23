@@ -14,7 +14,10 @@ Please include, when possible:
 - Steps to reproduce it
 - The affected version of the integration
 - The affected Home Assistant version
-- Any relevant logs or technical details
+- Relevant diagnostics or logs with credentials and personal information removed
+
+Review the whole diagnostic download before sharing it. Home Assistant can add
+system metadata alongside the Rustatio counters and status flags.
 
 Security reports will be reviewed as soon as reasonably possible.
 
