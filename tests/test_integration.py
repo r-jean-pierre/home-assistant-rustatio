@@ -12,6 +12,7 @@ from homeassistant.const import (
     STATE_UNAVAILABLE,
 )
 from homeassistant.core import HomeAssistant, State
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rustatio.api import (
@@ -19,7 +20,7 @@ from custom_components.rustatio.api import (
     RustatioAuthError,
     RustatioConnectionError,
 )
-from custom_components.rustatio.const import DOMAIN
+from custom_components.rustatio.const import CONF_BASE_URL, DOMAIN
 
 from .conftest import INSTANCE_SUMMARIES, MockRustatioApi
 
@@ -29,6 +30,87 @@ def _state(hass: HomeAssistant, entity_id: str) -> State:
     state = hass.states.get(entity_id)
     assert state is not None
     return state
+
+
+async def test_devices_distinguish_legacy_servers_and_preserve_customization(
+    hass: HomeAssistant,
+    setup_rustatio: MockConfigEntry,
+) -> None:
+    """Keep existing registry entries while giving legacy devices distinct names."""
+    devices = dr.async_get(hass)
+    entities = er.async_get(hass)
+    first = devices.async_get_device_by_identifier(
+        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
+    )
+    assert first is not None
+    first_device_id = first.id
+    devices.async_update_device(first_device_id, name_by_user="My first Rustatio")
+    original_id = "sensor.rustatio_managed_torrents"
+    custom_id = "sensor.my_torrent_count"
+    original = entities.async_get(original_id)
+    assert original is not None
+    entities.async_update_entity(original_id, new_entity_id=custom_id, name="My count")
+    await hass.async_block_till_done()
+
+    second_url = "https://rustatio.other.test:8443/Proxy/Rustatio"
+    second_entry = MockConfigEntry(
+        domain=DOMAIN, title="Rustatio", data={CONF_BASE_URL: second_url}
+    )
+    second_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(second_entry.entry_id)
+    assert await hass.config_entries.async_reload(setup_rustatio.entry_id)
+    await hass.async_block_till_done()
+
+    first = devices.async_get_device_by_identifier(
+        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
+    )
+    second = devices.async_get_device_by_identifier(
+        (DOMAIN, second_entry.entry_id), second_entry.entry_id
+    )
+    assert first is not None and second is not None
+    assert first.id == first_device_id
+    assert first.name != second.name
+    assert first.name_by_user == "My first Rustatio"
+    assert second.configuration_url == second_url
+    customized = entities.async_get(custom_id)
+    assert customized is not None
+    assert customized.id == original.id
+    assert customized.unique_id == original.unique_id
+    assert customized.name == "My count"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://user:password@rustatio.test",
+        "https://rustatio.test/proxy?token=private",
+        "ftp://rustatio.test",
+        "http://rustatio.test:99999",
+        "http://rustatio%40private.test",
+    ],
+)
+async def test_devices_omit_unsafe_configuration_links(
+    hass: HomeAssistant, setup_rustatio: MockConfigEntry, url: str
+) -> None:
+    """Verify legacy URLs cannot publish unsafe links after a reload."""
+    registry = dr.async_get(hass)
+    entry_id = setup_rustatio.entry_id
+    identifier = (DOMAIN, entry_id)
+    device = registry.async_get_device_by_identifier(identifier, entry_id)
+    assert device is not None
+    assert device.configuration_url is not None
+    hass.config_entries.async_update_entry(
+        setup_rustatio,
+        title="Primary Rustatio",
+        data={CONF_BASE_URL: url},
+    )
+    assert await hass.config_entries.async_reload(entry_id)
+    await hass.async_block_till_done()
+
+    device = registry.async_get_device_by_identifier(identifier, entry_id)
+    assert device is not None
+    assert device.name == "Primary Rustatio"
+    assert device.configuration_url is None
 
 
 async def test_entities_expose_expected_aggregates(

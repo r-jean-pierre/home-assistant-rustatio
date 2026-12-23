@@ -44,11 +44,34 @@ async def test_user_flow_success(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Rustatio"
+    assert result["title"] == "Rustatio (rustatio.test:8080)"
     assert result["data"] == {
         CONF_BASE_URL: BASE_URL,
         CONF_TOKEN: TOKEN,
     }
+
+
+async def test_user_flow_distinguishes_servers_behind_same_proxy(
+    hass: HomeAssistant,
+    mock_rustatio_api: MockRustatioApi,
+) -> None:
+    """Keep distinct titles when two proxy prefixes share an authority."""
+    existing = MockConfigEntry(
+        domain=DOMAIN,
+        title="Rustatio (proxy.test)",
+        data={CONF_BASE_URL: "https://proxy.test/first"},
+    )
+    existing.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_BASE_URL: "https://proxy.test/second"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"].startswith("Rustatio (proxy.test)")
+    assert result["title"] != existing.title
+    assert "/second" not in result["title"]
 
 
 @pytest.mark.parametrize(
