@@ -10,6 +10,7 @@
 
 ## Validation
 
+- Les noms des contrôles CI obligatoires doivent rester stables et indépendants des versions des dépendances afin d’éviter les blocages liés aux protections de branche lors des mises à jour.
 - GitHub Actions est la référence pour les builds, tests automatisés et validations. Consulter en priorité les résultats et journaux des workflows. Réserver Windows à l’édition, à Git et aux contrôles légers, scripts ciblés et benchmarks qui apportent une preuve supplémentaire.
 - Éviter de reproduire localement les builds et suites automatisés sur GitHub ou de contourner les incompatibilités Windows de Home Assistant. Garder WSL, Docker, les nouvelles VM et les nouveaux environnements Linux hors du parcours de validation local. Si une validation Linux locale complète devient indispensable, expliquer pourquoi pour que l’utilisateur puisse la réaliser dans VirtualBox.
 - Pour un changement du harness, conserver les assertions, les fixtures et le seuil de couverture défini dans `Validate`. Vérifier les dépendances, les tests avec couverture, Hassfest et HACS à partir des résultats de CI. Le job de compatibilité future est non bloquant.
