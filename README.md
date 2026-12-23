@@ -29,7 +29,7 @@ This distinction is intentional. For example, the watch folder can contain more
 - UI configuration through Home Assistant.
 - Optional Rustatio API token support.
 - Reconfiguration and reauthentication flows.
-- A single shared `DataUpdateCoordinator`.
+- One shared `DataUpdateCoordinator` per server.
 - One refresh every 30 seconds.
 - No per-torrent Home Assistant entities.
 - No parsing of application logs.
@@ -40,7 +40,10 @@ This distinction is intentional. For example, the watch folder can contain more
 
 ## Entities
 
-The integration creates one Rustatio service device with ten aggregate entities.
+Each configured server has its own Rustatio service device with ten aggregate
+entities. Distinct device names help identify servers, and a validated server
+URL is available as a configuration link. Existing entity IDs and custom names
+are preserved.
 
 | Entity | Meaning |
 | --- | --- |
@@ -93,7 +96,9 @@ GET /api/instances/summary
 GET /api/watch/status
 ```
 
-All Home Assistant entities share the same coordinator refresh.
+All entities for a server share the same coordinator refresh. Missing or
+non-finite statistics use safe defaults, and blank tracker errors are ignored.
+API failures are reported without including raw server messages in logs.
 
 No values are extracted from Rustatio logs.
 
@@ -142,12 +147,12 @@ custom repository:
 7. Go to **Settings → Devices & services → Add integration → Rustatio**.
 
 When using the Rustatio Home Assistant App, the integration is discovered
-automatically through Home Assistant Supervisor. No server URL needs to be
-entered manually.
+automatically through Home Assistant Supervisor. Confirm the discovered server
+in Home Assistant and enter its API token if authentication is enabled.
 
-For a standalone Rustatio server, add the integration manually and enter the
-server URL. Leave the API token empty unless Rustatio is configured with
-`AUTH_TOKEN`.
+For a standalone Rustatio server, add the integration manually and enter its
+HTTP or HTTPS base URL. Include any reverse-proxy path prefix and omit the API
+endpoint, credentials, query, and fragment.
 
 ## Manual installation
 
@@ -175,6 +180,17 @@ If authentication is disabled in Rustatio, leave the token empty.
 If authentication is enabled, enter the same token during the Home Assistant
 integration setup. If Rustatio later rejects the stored token, Home Assistant
 starts a reauthentication flow.
+
+Token fields are always blank when a form opens. In **Reconfigure**, a blank
+token keeps the saved one for the same URL. When changing the URL, enter the
+token for the new server or explicitly clear the saved token.
+
+## Diagnostics
+
+Download diagnostics from the Rustatio integration entry in Home Assistant.
+The Rustatio section includes only aggregate counts and status flags. It
+excludes tokens, server URLs, private addresses, local paths, and raw API
+messages.
 
 ## Design choices
 
