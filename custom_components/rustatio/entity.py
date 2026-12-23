@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from homeassistant.config_entries import SOURCE_HASSIO
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -39,5 +40,9 @@ class RustatioEntity(CoordinatorEntity[RustatioCoordinator]):
             name=name,
             manufacturer="r-jean-pierre",
             model="Rustatio Home Assistant integration",
-            configuration_url=normalize_base_url(entry.data.get(CONF_BASE_URL)),
+            configuration_url=(
+                None
+                if entry.source == SOURCE_HASSIO
+                else normalize_base_url(entry.data.get(CONF_BASE_URL))
+            ),
         )

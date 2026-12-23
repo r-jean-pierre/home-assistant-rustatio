@@ -41,9 +41,10 @@ This distinction is intentional. For example, the watch folder can contain more
 ## Entities
 
 Each configured server has its own Rustatio service device with ten aggregate
-entities. Distinct device names help identify servers, and a validated server
-URL is available as a configuration link. Existing entity IDs and custom names
-are preserved.
+entities. Distinct device names help identify servers. For standalone servers,
+**Visit** opens the validated server URL. For servers discovered by Supervisor,
+open Rustatio from the App page with **Open Web UI**. Existing entity IDs and
+custom names are preserved.
 
 | Entity | Meaning |
 | --- | --- |

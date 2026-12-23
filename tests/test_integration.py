@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.config_entries import (
+    SOURCE_HASSIO,
+    SOURCE_REAUTH,
+    ConfigEntryState,
+)
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
     STATE_OFF,
@@ -14,6 +18,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.rustatio.api import (
     RustatioApiError,
@@ -22,7 +27,7 @@ from custom_components.rustatio.api import (
 )
 from custom_components.rustatio.const import CONF_BASE_URL, DOMAIN
 
-from .conftest import INSTANCE_SUMMARIES, MockRustatioApi
+from .conftest import INSTANCE_SUMMARIES, WATCH_STATUS, MockRustatioApi
 
 
 def _state(hass: HomeAssistant, entity_id: str) -> State:
@@ -111,6 +116,68 @@ async def test_devices_omit_unsafe_configuration_links(
     assert device is not None
     assert device.name == "Primary Rustatio"
     assert device.configuration_url is None
+
+
+@pytest.mark.parametrize(
+    ("existing_device", "server_available"),
+    [(False, True), (True, True), (True, False)],
+)
+async def test_supervisor_device_omits_visit_but_polls_the_discovered_url(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    existing_device: bool,
+    server_available: bool,
+) -> None:
+    """Keep the internal API URL private to the integration."""
+    base_url = "http://supervisor-service.test:8080"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        source=SOURCE_HASSIO,
+        unique_id="discovery-uuid",
+        title="Rustatio",
+        data={CONF_BASE_URL: base_url},
+    )
+    entry.add_to_hass(hass)
+    registry = dr.async_get(hass)
+    identifier = (DOMAIN, entry.entry_id)
+    old_device = None
+    if existing_device:
+        old_device = registry.async_get_or_create_from_info(
+            config_entry_id=entry.entry_id,
+            device_info=dr.DeviceInfo(
+                identifiers={identifier},
+                name="Rustatio",
+                configuration_url=base_url,
+            ),
+        )
+        registry.async_update_device(old_device.id, name_by_user="My Rustatio")
+
+    aioclient_mock.get(
+        f"{base_url}/api/instances/summary",
+        status=200 if server_available else 503,
+        json={"success": True, "data": INSTANCE_SUMMARIES},
+    )
+    aioclient_mock.get(
+        f"{base_url}/api/watch/status",
+        json={"success": True, "data": WATCH_STATUS},
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id) is server_available
+    await hass.async_block_till_done()
+
+    assert entry.data[CONF_BASE_URL] == base_url
+    assert aioclient_mock.call_count == 2
+    device = registry.async_get_device_by_identifier(identifier, entry.entry_id)
+    assert device is not None
+    assert device.configuration_url is None
+    if old_device is not None:
+        assert device.id == old_device.id
+        assert device.name_by_user == "My Rustatio"
+    if server_available:
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_managed_torrents"
+        )
+        assert entity_id is not None
+        assert _state(hass, entity_id).state == "3"
 
 
 async def test_entities_expose_expected_aggregates(
