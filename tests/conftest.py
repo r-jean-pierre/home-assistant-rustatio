@@ -9,9 +9,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from homeassistant.core import HomeAssistant
-from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.rustatio.const import CONF_BASE_URL, CONF_TOKEN, DOMAIN
+
+from .ha_test_support import MockConfigEntry
 
 BASE_URL = "http://rustatio.test:8080"
 TOKEN = "test-token"

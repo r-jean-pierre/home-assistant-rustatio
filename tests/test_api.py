@@ -7,7 +7,6 @@ import pytest
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
 from custom_components.rustatio.api import (
     RustatioApi,
@@ -17,6 +16,7 @@ from custom_components.rustatio.api import (
 )
 
 from .conftest import BASE_URL, INSTANCE_SUMMARIES, WATCH_STATUS
+from .ha_test_support import AiohttpClientMocker
 
 
 async def test_api_success_and_bearer_token(
