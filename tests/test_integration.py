@@ -39,7 +39,9 @@ async def test_devices_distinguish_legacy_servers_and_preserve_customization(
     """Keep existing registry entries while giving legacy devices distinct names."""
     devices = dr.async_get(hass)
     entities = er.async_get(hass)
-    first = devices.async_get_device(identifiers={(DOMAIN, setup_rustatio.entry_id)})
+    first = devices.async_get_device_by_identifier(
+        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
+    )
     assert first is not None
     first_device_id = first.id
     devices.async_update_device(first_device_id, name_by_user="My first Rustatio")
@@ -59,8 +61,12 @@ async def test_devices_distinguish_legacy_servers_and_preserve_customization(
     assert await hass.config_entries.async_reload(setup_rustatio.entry_id)
     await hass.async_block_till_done()
 
-    first = devices.async_get_device(identifiers={(DOMAIN, setup_rustatio.entry_id)})
-    second = devices.async_get_device(identifiers={(DOMAIN, second_entry.entry_id)})
+    first = devices.async_get_device_by_identifier(
+        (DOMAIN, setup_rustatio.entry_id), setup_rustatio.entry_id
+    )
+    second = devices.async_get_device_by_identifier(
+        (DOMAIN, second_entry.entry_id), second_entry.entry_id
+    )
     assert first is not None and second is not None
     assert first.id == first_device_id
     assert first.name != second.name
@@ -88,8 +94,9 @@ async def test_devices_omit_unsafe_configuration_links(
 ) -> None:
     """Verify legacy URLs cannot publish unsafe links after a reload."""
     registry = dr.async_get(hass)
-    identifiers = {(DOMAIN, setup_rustatio.entry_id)}
-    device = registry.async_get_device(identifiers=identifiers)
+    entry_id = setup_rustatio.entry_id
+    identifier = (DOMAIN, entry_id)
+    device = registry.async_get_device_by_identifier(identifier, entry_id)
     assert device is not None
     assert device.configuration_url is not None
     hass.config_entries.async_update_entry(
@@ -97,10 +104,10 @@ async def test_devices_omit_unsafe_configuration_links(
         title="Primary Rustatio",
         data={CONF_BASE_URL: url},
     )
-    assert await hass.config_entries.async_reload(setup_rustatio.entry_id)
+    assert await hass.config_entries.async_reload(entry_id)
     await hass.async_block_till_done()
 
-    device = registry.async_get_device(identifiers=identifiers)
+    device = registry.async_get_device_by_identifier(identifier, entry_id)
     assert device is not None
     assert device.name == "Primary Rustatio"
     assert device.configuration_url is None
