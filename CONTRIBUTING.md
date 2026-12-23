@@ -21,8 +21,9 @@ The reproducible test environment is defined in:
 requirements_test.txt
 ```
 
-The pinned `pytest-homeassistant-custom-component` release corresponds to the
-minimum supported Home Assistant 2026.9 series used by this repository.
+The pinned official `pytest-homeassistant[bluetooth]` release targets Home
+Assistant 2026.12.3. The Bluetooth extra supplies the matching dependencies
+required by the harness's automatic fixtures.
 
 Install the test dependencies:
 
@@ -67,14 +68,14 @@ where practical. Small isolated HTTP-client behaviors may be tested directly.
 
 GitHub Actions run on pushes and pull requests:
 
-- pytest against Home Assistant 2026.9.4;
+- pytest against Home Assistant 2026.12.3;
 - at least 90% integration-code coverage;
 - Hassfest;
 - HACS validation.
 
 A weekly scheduled job also runs the same tests against the newest available
-`pytest-homeassistant-custom-component` package. That package tracks current
-Home Assistant releases, including betas.
+`pytest-homeassistant[bluetooth]` package. The default pip resolver follows
+current stable Home Assistant releases.
 
 The scheduled future-compatibility job is intentionally non-blocking. A failure
 is an early warning that an upcoming Home Assistant release may require a code

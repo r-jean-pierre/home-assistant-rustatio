@@ -1,5 +1,4 @@
-# Home Assistant 2026.10.0b0 test harness.
-# Version mapping:
-# pytest-homeassistant-custom-component 0.13.368 -> Home Assistant 2026.10.0b0
-pytest-homeassistant-custom-component==0.13.375
+# Official Home Assistant 2026.12.3 test harness.
+# Include upstream Bluetooth test constraints for the harness autouse fixture.
+pytest-homeassistant[bluetooth]==2026.12.3
 pytest-cov>=7.1.0

@@ -198,16 +198,17 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the implementation details.
 
 The repository includes automated tests and GitHub Actions for:
 
-- integration behavior and config-flow tests against **Home Assistant 2026.9.4**;
+- integration behavior and config-flow tests against **Home Assistant 2026.12.3**;
 - code coverage with a **90% minimum**;
 - Home Assistant **Hassfest**;
 - **HACS** repository validation;
 - a scheduled forward-compatibility run against the latest available
-  `pytest-homeassistant-custom-component` test harness.
+  official `pytest-homeassistant[bluetooth]` test harness.
 
 The normal test job is pinned to
-`pytest-homeassistant-custom-component==0.13.367`, which maps to Home Assistant
-2026.9.4. This keeps pull-request CI reproducible.
+`pytest-homeassistant[bluetooth]==2026.12.3`, matching Home Assistant
+2026.12.3. The Bluetooth extra supplies the matching dependencies required by
+the automatic test fixtures.
 
 The scheduled forward-compatibility job intentionally follows the latest test
 harness. It is allowed to fail without blocking releases: its purpose is to
