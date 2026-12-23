@@ -65,7 +65,15 @@
   "entity": {
     "sensor": {
       "managed_torrents": {
-        "name": "Managed torrents"
+        "name": "Managed torrents",
+        "state_attributes": {
+          "torrent_states": {
+            "name": "Torrent states"
+          },
+          "torrent_sources": {
+            "name": "Torrent sources"
+          }
+        }
       },
       "running_torrents": {
         "name": "Running torrents"
@@ -74,7 +82,21 @@
         "name": "Torrents with tracker errors"
       },
       "torrent_files": {
-        "name": "Torrent files in watch folder"
+        "name": "Torrent files in watch folder",
+        "state_attributes": {
+          "loaded_torrent_files": {
+            "name": "Loaded torrent files"
+          },
+          "watch_enabled": {
+            "name": "Folder monitoring enabled"
+          },
+          "watch_folder": {
+            "name": "Watch folder"
+          },
+          "auto_start": {
+            "name": "Automatically start torrents"
+          }
+        }
       },
       "upload_rate": {
         "name": "Simulated upload rate"

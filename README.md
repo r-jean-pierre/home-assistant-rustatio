@@ -88,6 +88,9 @@ auto_start: false
 `loaded_torrent_files` is deliberately an attribute instead of another sensor:
 it is useful diagnostic context without adding another entity.
 
+Home Assistant displays these attribute labels in English and French. Templates
+and automations use the attribute keys shown above.
+
 ## Data sources
 
 The integration intentionally uses only two structured Rustatio endpoints:
