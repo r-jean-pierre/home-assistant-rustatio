@@ -28,6 +28,7 @@ class RustatioSensorDescription(SensorEntityDescription):
     """Describe one aggregate Rustatio sensor."""
 
     value_fn: Callable[[RustatioData], int | float]
+    attributes_fn: Callable[[RustatioData], dict[str, object]] | None = None
 
 
 SENSORS: tuple[RustatioSensorDescription, ...] = (
@@ -36,6 +37,10 @@ SENSORS: tuple[RustatioSensorDescription, ...] = (
         translation_key="managed_torrents",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.managed_torrents,
+        attributes_fn=lambda data: {
+            "torrent_states": data.torrent_states,
+            "torrent_sources": data.torrent_sources,
+        },
     ),
     RustatioSensorDescription(
         key="running_torrents",
@@ -55,6 +60,12 @@ SENSORS: tuple[RustatioSensorDescription, ...] = (
         translation_key="torrent_files",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.torrent_files,
+        attributes_fn=lambda data: {
+            "loaded_torrent_files": data.loaded_torrent_files,
+            "watch_enabled": data.watch_enabled,
+            "watch_folder": data.watch_folder,
+            "auto_start": data.watch_auto_start,
+        },
     ),
     RustatioSensorDescription(
         key="upload_rate",
@@ -143,20 +154,6 @@ class RustatioSensor(RustatioEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object] | None:
         """Expose compact context without creating per-torrent entities."""
-        data = self.coordinator.data
-
-        if self.entity_description.key == "managed_torrents":
-            return {
-                "torrent_states": data.torrent_states,
-                "torrent_sources": data.torrent_sources,
-            }
-
-        if self.entity_description.key == "torrent_files":
-            return {
-                "loaded_torrent_files": data.loaded_torrent_files,
-                "watch_enabled": data.watch_enabled,
-                "watch_folder": data.watch_folder,
-                "auto_start": data.watch_auto_start,
-            }
-
+        if (attributes_fn := self.entity_description.attributes_fn) is not None:
+            return attributes_fn(self.coordinator.data)
         return None

@@ -17,6 +17,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.translation import async_get_translations
 
 from custom_components.rustatio.api import (
     RustatioApiError,
@@ -234,6 +235,59 @@ async def test_entities_expose_expected_aggregates(
 
     connected = _state(hass, "binary_sensor.rustatio_connected")
     assert connected.state == STATE_ON
+
+
+@pytest.mark.parametrize(
+    ("language", "labels"),
+    [
+        (
+            "en",
+            (
+                "Torrent states",
+                "Torrent sources",
+                "Loaded torrent files",
+                "Folder monitoring enabled",
+                "Watch folder",
+                "Automatically start torrents",
+            ),
+        ),
+        (
+            "fr",
+            (
+                "États des torrents",
+                "Sources des torrents",
+                "Fichiers torrent chargés",
+                "Surveillance du dossier activée",
+                "Dossier surveillé",
+                "Démarrage automatique des torrents",
+            ),
+        ),
+    ],
+)
+async def test_sensor_attribute_labels(
+    hass: HomeAssistant,
+    setup_rustatio: MockConfigEntry,
+    language: str,
+    labels: tuple[str, ...],
+) -> None:
+    """Load translated labels for the stable state attribute keys."""
+    translations = await async_get_translations(
+        hass, language, "entity", integrations={DOMAIN}
+    )
+    prefix = f"component.{DOMAIN}.entity.sensor."
+    expected_keys = [
+        "managed_torrents.state_attributes.torrent_states.name",
+        "managed_torrents.state_attributes.torrent_sources.name",
+        "torrent_files.state_attributes.loaded_torrent_files.name",
+        "torrent_files.state_attributes.watch_enabled.name",
+        "torrent_files.state_attributes.watch_folder.name",
+        "torrent_files.state_attributes.auto_start.name",
+    ]
+    assert {
+        key.removeprefix(prefix): value
+        for key, value in translations.items()
+        if key.startswith(prefix) and ".state_attributes." in key
+    } == dict(zip(expected_keys, labels, strict=True))
 
 
 async def test_entities_become_unavailable_and_recover(

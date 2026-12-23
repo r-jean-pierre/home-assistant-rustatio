@@ -65,7 +65,15 @@
   "entity": {
     "sensor": {
       "managed_torrents": {
-        "name": "Torrents gérés"
+        "name": "Torrents gérés",
+        "state_attributes": {
+          "torrent_states": {
+            "name": "États des torrents"
+          },
+          "torrent_sources": {
+            "name": "Sources des torrents"
+          }
+        }
       },
       "running_torrents": {
         "name": "Torrents actifs"
@@ -74,7 +82,21 @@
         "name": "Torrents avec erreur tracker"
       },
       "torrent_files": {
-        "name": "Fichiers torrent dans le dossier surveillé"
+        "name": "Fichiers torrent dans le dossier surveillé",
+        "state_attributes": {
+          "loaded_torrent_files": {
+            "name": "Fichiers torrent chargés"
+          },
+          "watch_enabled": {
+            "name": "Surveillance du dossier activée"
+          },
+          "watch_folder": {
+            "name": "Dossier surveillé"
+          },
+          "auto_start": {
+            "name": "Démarrage automatique des torrents"
+          }
+        }
       },
       "upload_rate": {
         "name": "Débit d’upload simulé"
