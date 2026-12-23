@@ -10,7 +10,7 @@
           "token": "Jeton API (optionnel)"
         },
         "data_description": {
-          "base_url": "URL de base du serveur Rustatio, sans /api.",
+          "base_url": "Saisis l’URL de base HTTP ou HTTPS, avec le préfixe du proxy inverse si nécessaire, sans le chemin de l’API.",
           "token": "Jeton Bearer. Laisser vide si AUTH_TOKEN n’est pas activé dans Rustatio."
         }
       },
@@ -19,16 +19,24 @@
         "description": "Modifie l’URL du serveur Rustatio ou son jeton API.",
         "data": {
           "base_url": "URL Rustatio",
-          "token": "Jeton API (optionnel)"
+          "token": "Jeton API (optionnel)",
+          "clear_token": "Effacer le jeton API enregistré"
         },
         "data_description": {
-          "base_url": "URL de base du serveur Rustatio, sans /api.",
-          "token": "Jeton Bearer. Laisser vide si AUTH_TOKEN n’est pas activé dans Rustatio."
+          "base_url": "Saisis l’URL de base HTTP ou HTTPS, avec le préfixe du proxy inverse si nécessaire, sans le chemin de l’API.",
+          "token": "Laisse le champ vide pour conserver le jeton à la même adresse. Si tu changes l’URL, saisis le jeton du nouveau serveur ou coche l’option pour l’effacer."
         }
       },
       "reauth_confirm": {
         "title": "Mettre à jour l’authentification Rustatio",
         "description": "Rustatio a refusé le jeton API configuré. Saisis un jeton valide, ou laisse le champ vide si AUTH_TOKEN a été désactivé dans Rustatio.",
+        "data": {
+          "token": "Jeton API (optionnel)"
+        }
+      },
+      "hassio_confirm": {
+        "title": "Confirmer la découverte de Rustatio",
+        "description": "Configure le serveur Rustatio découvert à l’adresse {base_url}. Saisis son jeton API si l’authentification est activée.",
         "data": {
           "token": "Jeton API (optionnel)"
         }
@@ -38,7 +46,10 @@
       "cannot_connect": "Impossible de joindre Rustatio.",
       "invalid_auth": "Le jeton API a été refusé par Rustatio.",
       "invalid_response": "Rustatio a renvoyé une réponse API inattendue.",
-      "unknown": "Erreur inattendue."
+      "unknown": "Erreur inattendue.",
+      "invalid_url": "Utilise une URL de base HTTP ou HTTPS valide, sans identifiants, paramètres de requête ni fragment.",
+      "token_required_for_new_url": "Saisis le jeton de la nouvelle URL ou coche l’option pour l’effacer.",
+      "conflicting_token_options": "Saisis un nouveau jeton ou coche l’option pour l’effacer."
     },
     "abort": {
       "already_configured": "Ce serveur Rustatio est déjà configuré.",
