@@ -237,7 +237,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
             return "cannot_connect"
         except RustatioApiError:
             return "invalid_response"
-        except Exception:  # noqa: BLE001
+        except Exception:
             _LOGGER.error("Unexpected error while validating the Rustatio API")
             return "unknown"
 
