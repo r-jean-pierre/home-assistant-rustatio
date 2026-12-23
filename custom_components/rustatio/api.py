@@ -75,8 +75,6 @@ class RustatioApi:
                 except (TypeError, ValueError):
                     raise RustatioApiError("Rustatio returned invalid JSON") from None
 
-        except RustatioAuthError:
-            raise
         except ClientResponseError as err:
             raise RustatioApiError(f"Rustatio returned HTTP {err.status}") from None
         except TimeoutError:

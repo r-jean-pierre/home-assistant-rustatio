@@ -68,10 +68,16 @@ where practical. Small isolated HTTP-client behaviors may be tested directly.
 
 GitHub Actions run on pushes and pull requests:
 
+- Ruff on `custom_components/rustatio` and `tests`
 - pytest against Home Assistant 2026.12.3;
 - at least 90% integration-code coverage;
 - Hassfest;
 - HACS validation.
+
+The Ruff job installs the version pinned in `Validate` and runs
+`ruff check custom_components/rustatio tests`. The rules in `pyproject.toml`
+check common Python errors, bug-prone patterns, and obsolete lint suppressions.
+The job runs lint checks only.
 
 A weekly scheduled job also runs the same tests against the newest available
 `pytest-homeassistant[bluetooth]` package. The default pip resolver follows
