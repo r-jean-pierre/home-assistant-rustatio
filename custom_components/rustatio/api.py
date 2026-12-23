@@ -6,6 +6,8 @@ from typing import Any
 
 from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
 
+_REQUEST_TIMEOUT = ClientTimeout(total=10)
+
 
 class RustatioError(Exception):
     """Base exception for Rustatio API errors."""
@@ -62,7 +64,7 @@ class RustatioApi:
             async with self._session.get(
                 f"{self._base_url}{path}",
                 headers=headers,
-                timeout=ClientTimeout(total=10),
+                timeout=_REQUEST_TIMEOUT,
             ) as response:
                 if response.status in (401, 403):
                     raise RustatioAuthError("Rustatio rejected the API token")
@@ -70,21 +72,17 @@ class RustatioApi:
                 response.raise_for_status()
                 try:
                     payload = await response.json(content_type=None)
-                except (TypeError, ValueError) as err:
-                    raise RustatioApiError(
-                        "Rustatio returned invalid JSON"
-                    ) from err
+                except (TypeError, ValueError):
+                    raise RustatioApiError("Rustatio returned invalid JSON") from None
 
         except RustatioAuthError:
             raise
         except ClientResponseError as err:
-            raise RustatioApiError(
-                f"Rustatio returned HTTP {err.status}"
-            ) from err
-        except (ClientError, TimeoutError) as err:
-            raise RustatioConnectionError(
-                "Could not connect to Rustatio"
-            ) from err
+            raise RustatioApiError(f"Rustatio returned HTTP {err.status}") from None
+        except TimeoutError:
+            raise RustatioConnectionError("Rustatio request timed out") from None
+        except ClientError:
+            raise RustatioConnectionError("Could not connect to Rustatio") from None
 
         if not isinstance(payload, dict):
             raise RustatioApiError("Rustatio returned invalid JSON")
