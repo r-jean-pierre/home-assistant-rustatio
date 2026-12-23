@@ -2,11 +2,7 @@
 
 ## Scope
 
-This integration exposes a deliberately small set of aggregate Rustatio
-statistics to Home Assistant.
-
-It is not intended to reproduce the Rustatio UI or create one Home Assistant
-entity per torrent.
+This integration exposes aggregate Rustatio statistics to Home Assistant.
 
 ## Runtime layout
 
@@ -22,7 +18,9 @@ Rustatio server
         +-- GET /api/watch/status
 ```
 
-All entities consume the same `RustatioCoordinator` data snapshot.
+Each config entry represents one server and owns a `RustatioCoordinator`.
+All entities for that server consume the same snapshot. The coordinator uses
+Home Assistant's shared HTTP session.
 
 ## Source files
 
@@ -31,15 +29,19 @@ custom_components/rustatio/
 ├── __init__.py          Config entry setup/unload
 ├── api.py               Minimal asynchronous Rustatio HTTP client
 ├── binary_sensor.py     Connectivity diagnostic
-├── config_flow.py       Setup, reconfigure and reauthentication
+├── config_flow.py       Manual setup, Supervisor discovery and credential flows
 ├── const.py             Domain and defaults
 ├── coordinator.py       Polling and aggregation
+├── diagnostics.py       Allowlisted diagnostics
 ├── entity.py            Shared device metadata
 ├── sensor.py            Aggregate sensors
+├── url.py               Base URL validation
 ├── icons.json           Home Assistant entity icons
 ├── manifest.json        Integration metadata
+├── UPSTREAM_LICENSE.txt Upstream asset license
 ├── brand/
-│   └── icon.png
+│   ├── icon.png
+│   └── icon@2x.png
 └── translations/
     ├── en.json
     └── fr.json
@@ -64,18 +66,16 @@ tracker error instance   -> torrent with tracker error
 This translation is kept at the coordinator/entity layer so the API code stays
 easy to compare with the upstream API.
 
-## Polling
+## Configuration and polling
 
-`DataUpdateCoordinator` performs one coordinated refresh every 30 seconds.
+Manual setup and Supervisor confirmation validate both API endpoints before
+creating an entry. Supervisor discovery uses the discovery UUID to recognize a
+previously discovered server when its address changes. Reconfiguration and
+reauthentication update the existing entry in place.
 
-Each refresh makes two requests concurrently:
-
-```text
-GET /api/instances/summary
-GET /api/watch/status
-```
-
-Adding Home Assistant entities does not add additional HTTP requests.
+Each coordinator refreshes both endpoints concurrently every 30 seconds while
+entities are listening. Identical aggregate snapshots suppress listener
+updates. Adding entities does not increase the request count.
 
 ## Aggregation
 
@@ -88,9 +88,10 @@ torrent. The integration computes only straightforward global aggregations:
 - sum of torrent sizes;
 - sum of cumulative uploaded/downloaded counters;
 - sum of current upload/download rates;
-- number currently reporting a tracker error.
+- number with a nonblank tracker error or an invalid tracker flag.
 
-No ratio averages or other synthetic metrics are created.
+Missing or blank state and source labels use `unknown`. Invalid or non-finite
+numeric values contribute zero. A missing watch directory is shown as empty.
 
 `/api/watch/status` directly supplies:
 
@@ -118,8 +119,9 @@ Authorization: Bearer <token>
 
 only when a token is configured.
 
-HTTP 401 and 403 responses are treated as authentication failures and trigger
-Home Assistant's config-entry reauthentication mechanism.
+HTTP 401 and 403 map to an authentication failure. During polling this triggers
+Home Assistant's config-entry reauthentication mechanism. Other API failures
+use fixed error messages to keep raw server responses out of logs.
 
 ## Units
 
@@ -133,15 +135,22 @@ are represented as Home Assistant `kB/s` data-rate sensors.
 
 ## Entity model
 
-The integration creates a single `DeviceEntryType.SERVICE` device because
-Rustatio is a software service rather than physical hardware.
+Each server has one `DeviceEntryType.SERVICE` device, nine aggregate sensors and
+one connectivity binary sensor. Registry identifiers are based on the config
+entry and remain stable across reconfiguration. Entity and attribute labels
+use the English and French translations. State attributes retain their
+technical keys.
 
-All entities use:
+The device gets a **Visit** link for validated standalone URLs. For Supervisor
+entries, the integration clears any stored link at setup and uses the internal
+URL for polling. Users open the App from its own page through Ingress.
 
-- stable config-entry-based unique IDs;
-- translated entity names;
-- entity icons from `icons.json`;
-- one common service device.
+## Diagnostics
+
+The Rustatio diagnostic payload contains an explicit list of aggregate counts
+and status flags. It excludes entry data, API messages, paths and free-form
+labels. If polling fails, the Rustatio section reports status without returning
+the previous snapshot.
 
 ## Deliberate exclusions
 
@@ -160,25 +169,4 @@ These exclusions keep the code small and avoid making Home Assistant depend on
 less stable or highly granular Rustatio behavior.
 
 
-## Automated test strategy
-
-The repository keeps runtime code independent from the test framework. Test-only
-dependencies live in `requirements_test.txt`.
-
-The test suite has three levels:
-
-1. **HTTP client tests** validate Rustatio response envelopes, data shapes,
-   bearer authentication and error mapping.
-2. **Config-flow tests** validate setup, duplicate protection, recovery,
-   reconfiguration and reauthentication.
-3. **Home Assistant integration tests** set up a real config entry with mocked
-   Rustatio responses and assert the public entity states exposed by Home
-   Assistant.
-
-Normal CI is pinned to the official Home Assistant 2026.12.3 test harness for
-reproducibility.
-
-A separate scheduled, non-blocking CI job installs the newest
-`pytest-homeassistant[bluetooth]` package. Since that package tracks stable
-Home Assistant releases, it acts as an early compatibility probe
-without changing the supported-version promise of the integration.
+See [Contributing](../CONTRIBUTING.md) for the automated test scope and CI jobs.
