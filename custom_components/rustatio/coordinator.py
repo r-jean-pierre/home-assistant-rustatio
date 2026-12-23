@@ -7,6 +7,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import timedelta
 import logging
+import math
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -14,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import RustatioApi, RustatioAuthError, RustatioError
+from .api import RustatioApi, RustatioAuthError, RustatioConnectionError, RustatioError
 from .const import DEFAULT_SCAN_INTERVAL_SECONDS, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,17 +74,20 @@ class RustatioCoordinator(DataUpdateCoordinator[RustatioData]):
                 self.api.async_get_instance_summaries(),
                 self.api.async_get_watch_status(),
             )
-        except RustatioAuthError as err:
-            raise ConfigEntryAuthFailed("Rustatio authentication failed") from err
-        except RustatioError as err:
-            raise UpdateFailed(str(err)) from err
+        except RustatioAuthError:
+            raise ConfigEntryAuthFailed("Rustatio authentication failed") from None
+        except RustatioConnectionError:
+            raise UpdateFailed("Could not connect to Rustatio") from None
+        except RustatioError:
+            raise UpdateFailed("Rustatio API request failed") from None
 
         states = Counter(
-            str(item.get("state", "unknown")).lower() for item in summaries
+            _as_label(item.get("state"), "unknown").lower() for item in summaries
         )
         sources = Counter(
-            str(item.get("source", "unknown")).lower() for item in summaries
+            _as_label(item.get("source"), "unknown").lower() for item in summaries
         )
+        watch_folder = watch.get("watch_dir")
 
         return RustatioData(
             managed_torrents=len(summaries),
@@ -98,33 +102,44 @@ class RustatioCoordinator(DataUpdateCoordinator[RustatioData]):
             torrents_with_tracker_errors=sum(
                 1
                 for item in summaries
-                if item.get("trackerError") is not None
+                if _as_label(item.get("trackerError"), "")
                 or item.get("isTrackerInvalid") is True
             ),
             watch_enabled=bool(watch.get("enabled", False)),
-            watch_folder=str(watch.get("watch_dir", "")),
+            watch_folder=watch_folder if isinstance(watch_folder, str) else "",
             watch_auto_start=bool(watch.get("auto_start", False)),
             torrent_files=_as_int(watch.get("file_count")),
             loaded_torrent_files=_as_int(watch.get("loaded_count")),
         )
 
 
+def _as_label(value: Any, default: str) -> str:
+    """Use a fallback when a text field is missing or blank."""
+    if isinstance(value, str):
+        return value.strip() or default
+    return default
+
+
 def _as_int(value: Any) -> int:
-    """Convert a numeric API value to int without accepting booleans."""
+    """Convert finite numbers while preserving integers exactly."""
     if isinstance(value, bool):
         return 0
-    if isinstance(value, (int, float)):
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and math.isfinite(value):
         return int(value)
     return 0
 
 
 def _as_float(value: Any) -> float:
-    """Convert a numeric API value to float without accepting booleans."""
-    if isinstance(value, bool):
+    """Convert finite numeric values to float without accepting booleans."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return 0.0
-    if isinstance(value, (int, float)):
-        return float(value)
-    return 0.0
+    try:
+        number = float(value)
+    except OverflowError:
+        return 0.0
+    return number if math.isfinite(number) else 0.0
 
 
 def _sum_int(items: list[dict[str, Any]], key: str) -> int:
@@ -134,4 +149,5 @@ def _sum_int(items: list[dict[str, Any]], key: str) -> int:
 
 def _sum_float(items: list[dict[str, Any]], key: str) -> float:
     """Sum a floating-point field from Rustatio summaries."""
-    return sum(_as_float(item.get(key)) for item in items)
+    total = sum((_as_float(item.get(key)) for item in items), 0.0)
+    return total if math.isfinite(total) else 0.0

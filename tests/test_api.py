@@ -99,26 +99,41 @@ async def test_api_http_error(
         await api.async_get_instance_summaries()
 
 
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (ClientConnectionError("private connection detail"), "Could not connect"),
+        (TimeoutError("private connection detail"), "Rustatio request timed out"),
+    ],
+)
 async def test_api_connection_error(
     hass: HomeAssistant,
     aioclient_mock: AiohttpClientMocker,
+    error: Exception,
+    message: str,
 ) -> None:
-    """Test a network-level connection failure."""
+    """Translate connection failures and timeouts into safe errors."""
     aioclient_mock.get(
         f"{BASE_URL}/api/instances/summary",
-        exc=ClientConnectionError("offline"),
+        exc=error,
     )
 
     api = RustatioApi(async_get_clientsession(hass), BASE_URL)
 
-    with pytest.raises(RustatioConnectionError):
+    with pytest.raises(RustatioConnectionError, match=message) as raised:
         await api.async_get_instance_summaries()
+    assert "private connection detail" not in str(raised.value)
+    assert raised.value.__suppress_context__
 
 
 @pytest.mark.parametrize(
     ("payload", "expected_message"),
     [
-        ({"success": False, "data": []}, "Unexpected Rustatio API response"),
+        (
+            {"success": False, "data": [], "error": "private server detail"},
+            "Unexpected Rustatio API response",
+        ),
+        ({"success": True}, "Unexpected Rustatio API response"),
         (["not", "an", "object"], "invalid JSON"),
     ],
 )
@@ -136,8 +151,9 @@ async def test_api_invalid_envelope(
 
     api = RustatioApi(async_get_clientsession(hass), BASE_URL)
 
-    with pytest.raises(RustatioApiError, match=expected_message):
+    with pytest.raises(RustatioApiError, match=expected_message) as raised:
         await api.async_get_instance_summaries()
+    assert "private server detail" not in str(raised.value)
 
 
 async def test_api_invalid_json(
