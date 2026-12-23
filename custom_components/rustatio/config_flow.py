@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 import logging
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
 import voluptuous as vol
 
@@ -18,6 +18,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
     TextSelectorType,
 )
+from homeassistant.util import ensure_unique_string
 
 from .api import (
     RustatioApi,
@@ -26,6 +27,7 @@ from .api import (
     RustatioConnectionError,
 )
 from .const import CONF_BASE_URL, CONF_TOKEN, DEFAULT_BASE_URL, DOMAIN
+from .url import normalize_base_url
 
 _LOGGER = logging.getLogger(__name__)
 CONF_CLEAR_TOKEN = "clear_token"
@@ -46,7 +48,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
         base_url = DEFAULT_BASE_URL
 
         if user_input is not None:
-            if (normalized := _normalize_url(user_input[CONF_BASE_URL])) is None:
+            if (normalized := normalize_base_url(user_input[CONF_BASE_URL])) is None:
                 errors[CONF_BASE_URL] = "invalid_url"
             else:
                 base_url = normalized
@@ -56,7 +58,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
                 if (error := await self._async_validate(data)) is None:
                     if self._is_duplicate(base_url):
                         return self.async_abort(reason="already_configured")
-                    return self.async_create_entry(title="Rustatio", data=data)
+                    return self._create_server_entry(data)
                 errors["base"] = error
 
         return self.async_show_form(
@@ -84,7 +86,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="invalid_discovery_info")
         if ":" in host and not host.startswith("["):
             host = f"[{host}]"
-        base_url = _normalize_url(f"http://{host}:{port}")
+        base_url = normalize_base_url(f"http://{host}:{port}")
         if base_url is None:
             return self.async_abort(reason="invalid_discovery_info")
         if self._is_duplicate(base_url):
@@ -111,7 +113,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
             if (error := await self._async_validate(data)) is None:
                 if self._is_duplicate(self._discovered_url):
                     return self.async_abort(reason="already_configured")
-                return self.async_create_entry(title="Rustatio", data=data)
+                return self._create_server_entry(data)
             errors["base"] = error
 
         return self.async_show_form(
@@ -129,10 +131,10 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         stored_url = entry.data[CONF_BASE_URL]
-        base_url = _normalize_url(stored_url) or DEFAULT_BASE_URL
+        base_url = normalize_base_url(stored_url) or DEFAULT_BASE_URL
 
         if user_input is not None:
-            if (normalized := _normalize_url(user_input[CONF_BASE_URL])) is None:
+            if (normalized := normalize_base_url(user_input[CONF_BASE_URL])) is None:
                 errors[CONF_BASE_URL] = "invalid_url"
             else:
                 base_url = normalized
@@ -144,7 +146,7 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
                     if token:
                         errors[CONF_TOKEN] = "conflicting_token_options"
                 elif not token and stored_token:
-                    if base_url == _normalize_url(stored_url):
+                    if base_url == normalize_base_url(stored_url):
                         token = stored_token
                     else:
                         errors[CONF_TOKEN] = "token_required_for_new_url"
@@ -199,13 +201,22 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    def _create_server_entry(self, data: dict[str, str]) -> ConfigFlowResult:
+        """Name new entries by endpoint without displaying the URL path."""
+        authority = urlsplit(data[CONF_BASE_URL]).netloc
+        title = ensure_unique_string(
+            f"Rustatio ({authority})",
+            {entry.title for entry in self._async_current_entries()},
+        )
+        return self.async_create_entry(title=title, data=data)
+
     def _is_duplicate(
         self, base_url: str, exclude_entry_id: str | None = None
     ) -> bool:
         """Compare normalized URLs without rewriting existing entries."""
         return any(
             entry.entry_id != exclude_entry_id
-            and _normalize_url(entry.data.get(CONF_BASE_URL, "")) == base_url
+            and normalize_base_url(entry.data.get(CONF_BASE_URL)) == base_url
             for entry in self._async_current_entries()
         )
 
@@ -231,37 +242,6 @@ class RustatioConfigFlow(ConfigFlow, domain=DOMAIN):
             return "unknown"
 
         return None
-
-
-def _normalize_url(value: str) -> str | None:
-    """Validate an HTTP base URL and preserve its proxy path."""
-    value = value.strip()
-    if any(char.isspace() or ord(char) < 32 for char in value) or any(
-        char in value for char in "?#\\"
-    ):
-        return None
-    try:
-        url = urlsplit(value)
-        host = url.hostname
-        port = url.port
-    except ValueError:
-        return None
-    bracket_suffix = url.netloc.partition("]")[2]
-    if (
-        url.scheme not in ("http", "https")
-        or not host
-        or "@" in url.netloc
-        or url.netloc.endswith(":")
-        or (url.netloc.startswith("[") and bracket_suffix
-            and not bracket_suffix.startswith(":"))
-        or port == 0
-    ):
-        return None
-    authority = f"[{host}]" if ":" in host else host
-    default_port = 80 if url.scheme == "http" else 443
-    if port is not None and port != default_port:
-        authority = f"{authority}:{port}"
-    return urlunsplit((url.scheme, authority, url.path.rstrip("/"), "", ""))
 
 
 def _token(user_input: Mapping[str, Any]) -> str:

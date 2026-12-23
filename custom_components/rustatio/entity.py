@@ -5,8 +5,9 @@ from __future__ import annotations
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from .const import CONF_BASE_URL, DOMAIN
 from .coordinator import RustatioCoordinator
+from .url import normalize_base_url
 
 
 class RustatioEntity(CoordinatorEntity[RustatioCoordinator]):
@@ -20,10 +21,23 @@ class RustatioEntity(CoordinatorEntity[RustatioCoordinator]):
         entry_id: str,
     ) -> None:
         super().__init__(coordinator)
+        entry = coordinator.config_entry
+        assert entry is not None
+        name = entry.title
+        if name == "Rustatio":
+            legacy_entries = [
+                candidate.entry_id
+                for candidate in coordinator.hass.config_entries.async_entries(DOMAIN)
+                if candidate.title == name
+            ]
+            if len(legacy_entries) > 1:
+                name = f"Rustatio {legacy_entries.index(entry_id) + 1}"
+
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
             entry_type=DeviceEntryType.SERVICE,
-            name="Rustatio",
+            name=name,
             manufacturer="r-jean-pierre",
             model="Rustatio Home Assistant integration",
+            configuration_url=normalize_base_url(entry.data.get(CONF_BASE_URL)),
         )
